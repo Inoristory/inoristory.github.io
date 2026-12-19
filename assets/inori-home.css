@@ -1,0 +1,46 @@
+:root {
+  color-scheme: light dark;
+  --page: #fff6fa;
+  --card: #fff;
+  --text: #2b2330;
+  --muted: #655565;
+  --accent: #8d325b;
+  --line: #eedce5;
+  --wash: #fbe7f0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #1b161e;
+    --card: #261e29;
+    --text: #faedf5;
+    --muted: #cbb7c6;
+    --accent: #ffabc9;
+    --line: #463442;
+    --wash: #352436;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 1rem/1.65 system-ui, sans-serif; }
+.top, main, footer { width: min(100% - 2rem, 52rem); margin-inline: auto; }
+.top { padding-block: 1.2rem; }
+a { color: var(--accent); text-underline-offset: .2em; }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.skip { position: absolute; left: 1rem; top: -6rem; padding: .6rem 1rem; background: var(--card); }
+.skip:focus { top: .6rem; z-index: 1; }
+.intro, .posts { border: 1px solid var(--line); border-radius: 1rem; }
+.intro { padding: clamp(1.2rem, 5vw, 3rem); background: var(--wash); }
+.eyebrow { margin: 0; font-size: .8rem; letter-spacing: .16em; color: var(--accent); font-weight: 700; }
+h1 { margin: .25rem 0; font-size: clamp(2rem, 7vw, 3.3rem); line-height: 1.2; }
+.intro p:last-child { margin-bottom: 0; color: var(--muted); }
+h2 { margin: 1.6rem 0 .6rem; font-size: 1.35rem; }
+h2 span, time, footer { color: var(--muted); font-size: .88rem; font-weight: 400; }
+.posts { background: var(--card); margin: 0; padding: 0; list-style: none; }
+.posts li + li { border-top: 1px solid var(--line); }
+.posts a { display: flex; justify-content: space-between; align-items: baseline; gap: .2rem 1rem; flex-wrap: wrap; min-height: 3rem; padding: .7rem 1rem; }
+.posts a:focus-visible { outline-offset: -3px; }
+.posts a:hover { background: var(--wash); }
+.posts li:first-child a { border-radius: 1rem 1rem 0 0; }
+.posts li:last-child a { border-radius: 0 0 1rem 1rem; }
+.posts span { overflow-wrap: anywhere; }
+time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+footer { padding-block: 1.5rem 2rem; }

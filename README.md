@@ -1,24 +1,26 @@
 # inoristory.github.io
 
-两个站，同一套 [anzhiyu](https://github.com/anzhiyu-c/hexo-theme-anzhiyu) 主题：
+[GitHub Pages 站点](https://inoristory.github.io/)使用 [AnZhiYu](https://github.com/anzhiyu-c/hexo-theme-anzhiyu) 主题，仓库保存的是已经生成的静态文件。
 
 | 路径 | 内容 |
 | --- | --- |
-| `/` | [Misaka Home](https://misaka.sakurakoi.top/) 的本地静态复刻（161 篇文章、追番、友链、归档等全量页面） |
-| `/inori/` | 我的博客 —— 由 [inoristory.top](http://inoristory.top/)（Halo 2 + fuwari 主题）迁移而来，16 篇文章 |
+| [`/`](https://inoristory.github.io/) | 楪之语的博客首页。16 篇从 Halo 迁移的文章保留现有 `/posts/<slug>/` 链接。 |
+| [`/misaka/`](https://inoristory.github.io/misaka/) | [Misaka Home](https://misaka.sakurakoi.top/) 静态复刻入口，原归档、追番和友链等子页面路径保持不变。 |
+| `/inori/` | 兼容旧入口，跳转到个人博客首页。 |
 
 ## 本地预览
 
-站点用的是根绝对路径（`/css/...`、`/img/...`），必须通过 HTTP 访问，直接双击 `index.html` 会掉样式。
+站点使用根绝对路径。请从仓库根目录启动静态服务，不要直接双击 HTML 文件。
 
 ```bash
-# 任选一个静态服务器
-npx serve .          # 或 python -m http.server 8000
+python -m http.server 8000
 ```
 
-## 说明
+打开 <http://localhost:8000/> 或 <http://localhost:8000/misaka/>。仓库里没有 Hexo 源文稿或生成配置；替换整站生成产物时，请保留博客入口和对应元数据，避免覆盖这里的改动。
 
-- 所有第三方 CDN 资源（样式、脚本、字体、图片）都已镜像到 `_vendor/<域名>/` 下，断网也能正常渲染。
-- 少数资源在原站本身就是坏的（追番封面 `bangumi.tv`、部分友链头像域名失效），此处保持原状。
-- 博客部分 `/inori/` 的图片在 `inori/upload/`，已统一转成 webp。
-- 完整复刻/迁移过程与校验报告见本地项目的 `README.md`。
+## 资源与索引
+
+- `_vendor/` 存放本地化的第三方资源。评论、部分追番封面和友链头像等仍依赖外部服务，不保证完全离线可用。
+- 二维码脚本使用 npm 上固定版本的 `qrcodejs@1.0.0`；许可证与脚本同目录。
+- `/sitemap-inori.xml` 只列出个人博客入口和 16 篇迁移文章。`/sitemap.xml` 是保留的原站快照，不作为本站 sitemap 提交。
+- 原站镜像内容仍保留原作者署名和原站 canonical；迁移文章的 canonical 和分享地址指向当前 GitHub Pages 文章。
