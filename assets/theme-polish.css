@@ -1,0 +1,64 @@
+/* Refinements for the existing AnZhiYu / Misaka layout. */
+:root {
+  --inori-ease: cubic-bezier(.22, .68, .24, 1);
+  --inori-focus: #3454d1;
+  --inori-card-shadow: 0 8px 24px rgb(30 44 84 / .10);
+}
+html[data-theme="dark"] {
+  --inori-focus: #a9bbff;
+  --inori-card-shadow: 0 8px 24px rgb(0 0 0 / .35);
+}
+
+:is(#nav, #rightside, #local-search, #recent-posts, .blog-slider, #aside-content, #post-comment)
+  :is(a, button, input, [role="button"]):focus-visible {
+  outline: 2px solid var(--inori-focus);
+  outline-offset: 3px;
+}
+#recent-posts .post_cover > a:focus-visible { outline-offset: -4px; }
+
+#recent-posts > .recent-post-item {
+  transition: border-color 180ms ease, box-shadow 200ms var(--inori-ease),
+    transform 200ms var(--inori-ease);
+}
+#recent-posts .post_cover img {
+  transition: transform 360ms var(--inori-ease), filter 200ms ease;
+}
+.blog-slider .blog-slider__pagination .swiper-pagination-bullet {
+  transition: background-color 180ms ease, width 220ms var(--inori-ease),
+    height 220ms var(--inori-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  #recent-posts > .recent-post-item:hover {
+    box-shadow: var(--inori-card-shadow);
+    transform: translateY(-3px);
+  }
+  #recent-posts > .recent-post-item:hover .post_cover img { transform: scale(1.035); }
+}
+#recent-posts > .recent-post-item:focus-within {
+  border-color: var(--inori-focus);
+  box-shadow: var(--inori-card-shadow);
+}
+#recent-posts .article-title { overflow-wrap: anywhere; }
+#local-search .search-dialog {
+  max-height: min(85vh, 720px);
+  max-height: min(85dvh, 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 768px) {
+  #local-search .search-dialog { max-height: 100vh; max-height: 100dvh; }
+}
+.comment-service-note { margin: 0; padding: .75rem 0 .25rem; }
+.comment-service-note a { color: var(--inori-focus); text-decoration: underline; }
+
+@media (prefers-reduced-motion: reduce) {
+  html, html:focus-within, * { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+  }
+  #recent-posts > .recent-post-item:hover,
+  #recent-posts > .recent-post-item:hover .post_cover img { transform: none; }
+}

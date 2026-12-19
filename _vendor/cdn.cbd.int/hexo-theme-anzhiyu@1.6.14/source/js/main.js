@@ -1798,7 +1798,6 @@ document.addEventListener("DOMContentLoaded", function () {
     anzhiyu.tagsPageActive();
     anzhiyu.categoriesBarActive();
     anzhiyu.topCategoriesBarScroll();
-    anzhiyu.switchRightClickMenuHotReview();
     anzhiyu.getCustomPlayList();
     anzhiyu.addEventListenerConsoleMusicList(false);
     anzhiyu.initPaginationObserver();
