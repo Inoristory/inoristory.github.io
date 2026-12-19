@@ -24,3 +24,8 @@ python -m http.server 8000
 - 二维码脚本使用 npm 上固定版本的 `qrcodejs@1.0.0`；许可证与脚本同目录。
 - `/sitemap-inori.xml` 只列出个人博客入口和 16 篇迁移文章。`/sitemap.xml` 是保留的原站快照，不作为本站 sitemap 提交。
 - 原站镜像内容仍保留原作者署名和原站 canonical；迁移文章的 canonical 和分享地址指向当前 GitHub Pages 文章。
+
+## 性能维护
+
+- 主题的本地搜索只在打开搜索框时读取 `search.xml`；同一次访问中复用已加载的索引，不提前下载。
+- 复刻站导航标志按小图用途优化，继续使用原资源路径。文章封面 `/img/cover/6.webp` 使用仓库自带的同尺寸优化版。

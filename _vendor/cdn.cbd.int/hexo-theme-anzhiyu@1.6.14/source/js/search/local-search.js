@@ -1,270 +1,207 @@
+// Keep the search index off the critical path; load it when search is opened.
 window.addEventListener("load", () => {
-  let loadFlag = false;
-  let dataObj = [];
-  const $searchMask = document.getElementById("search-mask");
+  const shell = document.getElementById("local-search");
+  const mask = document.getElementById("search-mask");
+  const dialog = shell?.querySelector(".search-dialog");
+  const input = shell?.querySelector("input");
+  const loading = document.getElementById("loading-database");
+  const results = document.getElementById("local-search-results");
+  const status = document.getElementById("loading-status");
+  if (!mask || !dialog || !input || !loading || !results || !status) return;
 
-  const openSearch = () => {
-    const bodyStyle = document.body.style;
-    bodyStyle.width = "100%";
-    bodyStyle.overflow = "hidden";
-    anzhiyu.animateIn($searchMask, "to_show 0.5s");
-    anzhiyu.animateIn(document.querySelector("#local-search .search-dialog"), "titleScale 0.5s");
-    setTimeout(() => {
-      document.querySelector("#local-search-input input").focus();
-    }, 100);
-    if (!loadFlag) {
-      search();
-      loadFlag = true;
+  const wrap = loading.nextElementSibling;
+  const message = loading.querySelector("span");
+  const spinner = loading.querySelector("i");
+  let indexPromise;
+  let articles;
+  let opened = false;
+  let opener;
+  let focusFrame;
+  status.setAttribute("aria-live", "polite");
+  loading.setAttribute("role", "status");
+  input.setAttribute("aria-label", "搜索文章");
+
+  function sameSiteUrl(raw) {
+    if (!raw) return null;
+    try {
+      const url = new URL(raw, location.origin + "/");
+      return url.origin === location.origin && /^https?:$/.test(url.protocol) ? url : null;
+    } catch {
+      return null;
     }
-    // shortcut: ESC
-    document.addEventListener("keydown", function f(event) {
-      if (event.code === "Escape") {
-        closeSearch();
-        document.removeEventListener("keydown", f);
+  }
+
+  function article(title, html, href, tags) {
+    const url = sameSiteUrl(href);
+    if (!url) return null;
+    const temp = document.createElement("template");
+    temp.innerHTML = html || "";
+    const cover = sameSiteUrl(temp.content.querySelector("img")?.getAttribute("src"));
+    temp.content.querySelectorAll("script,style,template").forEach(e => e.remove());
+    const content = temp.content.textContent.replace(/\s+/g, " ").trim();
+    return { title, text: content, lowerTitle: title.toLowerCase(), lowerText: content.toLowerCase(), url, tags, cover };
+  }
+
+  async function load() {
+    const path = GLOBAL_CONFIG.localSearch.path;
+    const reply = await fetch(path);
+    if (!reply.ok) throw new Error("Search index HTTP " + reply.status);
+    if (/\.json(?:$|[?#])/.test(path)) {
+      const rows = await reply.json();
+      return rows.map(x => article(x.title || "", x.content, x.url, Array.isArray(x.tags) ? x.tags : [])).filter(Boolean);
+    }
+    const xml = new DOMParser().parseFromString(await reply.text(), "text/xml");
+    if (xml.querySelector("parsererror")) throw new Error("Invalid search index");
+    return [...xml.querySelectorAll("entry")].map(x => article(
+      x.querySelector("title")?.textContent || "",
+      x.querySelector("content")?.textContent,
+      x.querySelector("url")?.textContent,
+      [...x.querySelectorAll("tags tag")].map(tag => tag.textContent)
+    )).filter(Boolean);
+  }
+
+  function addHighlights(target, value, terms) {
+    const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const matcher = new RegExp(escaped.join("|"), "gi");
+    let end = 0;
+    for (const hit of value.matchAll(matcher)) {
+      target.append(value.slice(end, hit.index));
+      const mark = document.createElement("span");
+      mark.className = "search-keyword";
+      mark.textContent = hit[0];
+      target.append(mark);
+      end = hit.index + hit[0].length;
+    }
+    target.append(value.slice(end));
+  }
+
+  function render() {
+    results.replaceChildren();
+    const query = input.value.trim();
+    if (!query || !articles) return;
+    const terms = [...new Set(query.toLowerCase().split(/\s+/))].sort((a, b) => b.length - a.length);
+    const list = document.createElement("div");
+    list.className = "search-result-list";
+    for (const item of articles) {
+      if (!terms.every(t => item.lowerTitle.includes(t) || item.lowerText.includes(t))) continue;
+      const row = document.createElement("div");
+      row.className = "local-search__hit-item";
+      const right = document.createElement("div");
+      right.className = "search-right";
+      if (item.cover) {
+        const left = document.createElement("div");
+        left.className = "search-left";
+        const photo = document.createElement("img");
+        photo.src = item.cover.pathname + item.cover.search;
+        photo.alt = "";
+        photo.loading = "lazy";
+        photo.decoding = "async";
+        left.append(photo);
+        row.append(left);
+      } else {
+        right.style.width = "100%";
       }
+      const title = document.createElement("a");
+      title.className = "search-result-title";
+      title.href = item.url.pathname + item.url.search + item.url.hash;
+      addHighlights(title, item.title, terms);
+      right.append(title);
+      if (item.text) {
+        const matches = terms.map(t => item.lowerText.indexOf(t)).filter(i => i >= 0);
+        const start = matches.length ? Math.max(0, Math.min(...matches) - 30) : 0;
+        const end = Math.min(item.text.length, start + 130);
+        const summary = document.createElement("p");
+        summary.className = "search-result";
+        addHighlights(summary, (start ? "…" : "") + item.text.slice(start, end) + (end < item.text.length ? "…" : ""), terms);
+        right.append(summary);
+      }
+      if (item.tags.length) {
+        const tags = document.createElement("div");
+        tags.className = "search-result-tags";
+        for (const value of item.tags) {
+          const name = String(value).trim();
+          if (!name) continue;
+          const tag = document.createElement("a");
+          tag.className = "tag-list";
+          tag.href = "/tags/" + encodeURIComponent(name) + "/";
+          tag.textContent = "#" + name;
+          tags.append(tag);
+        }
+        right.append(tags);
+      }
+      row.append(right);
+      list.append(row);
+    }
+    if (!list.childElementCount) {
+      const empty = document.createElement("div");
+      empty.id = "local-search__hits-empty";
+      empty.textContent = "找不到您查询的内容：" + query;
+      list.append(empty);
+    }
+    results.append(list);
+    window.pjax?.refresh(results);
+  }
+
+  function focusInput() {
+    cancelAnimationFrame(focusFrame);
+    focusFrame = requestAnimationFrame(() => { if (opened) input.focus(); });
+  }
+
+  function startRead() {
+    if (indexPromise) return;
+    loading.style.display = "";
+    if (spinner) spinner.hidden = false;
+    if (message) message.textContent = "正在加载文章索引…";
+    loading.querySelector("button")?.remove();
+    indexPromise = load().then(data => {
+      articles = data;
+      loading.style.display = "none";
+      wrap.style.display = "block";
+      render();
+      focusInput();
+    }).catch(() => {
+      indexPromise = undefined;
+      if (spinner) spinner.hidden = true;
+      if (message) message.textContent = "文章索引未能加载。";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "重试";
+      retry.addEventListener("click", startRead, { once: true });
+      loading.append(" ", retry);
     });
-  };
+  }
 
-  const closeSearch = () => {
-    const bodyStyle = document.body.style;
-    bodyStyle.width = "";
-    bodyStyle.overflow = "";
-    anzhiyu.animateOut(document.querySelector("#local-search .search-dialog"), "search_close .5s");
-    anzhiyu.animateOut($searchMask, "to_hide 0.5s");
-  };
+  function open(button) {
+    if (opened) return;
+    opened = true;
+    opener = button;
+    document.body.style.width = "100%";
+    document.body.style.overflow = "hidden";
+    anzhiyu.animateIn(mask, "to_show 0.5s");
+    anzhiyu.animateIn(dialog, "titleScale 0.5s");
+    if (articles) focusInput();
+    else startRead();
+  }
 
-  const searchClickFn = () => {
-    document.querySelector("#search-button > .search").addEventListener("click", openSearch);
-    document.querySelector("#menu-search").addEventListener("click", openSearch);
-  };
+  function close(restoreFocus = true) {
+    if (!opened) return;
+    opened = false;
+    document.body.style.width = "";
+    document.body.style.overflow = "";
+    anzhiyu.animateOut(dialog, "search_close .5s");
+    anzhiyu.animateOut(mask, "to_hide 0.5s");
+    if (restoreFocus && opener?.isConnected) opener.focus();
+  }
 
-  const searchClickFnOnce = () => {
-    document.querySelector("#local-search .search-close-button").addEventListener("click", closeSearch);
-    $searchMask.addEventListener("click", closeSearch);
-    if (GLOBAL_CONFIG.localSearch.preload) dataObj = fetchData(GLOBAL_CONFIG.localSearch.path);
-  };
-
-  // check url is json or not
-  const isJson = url => {
-    const reg = /\.json$/;
-    return reg.test(url);
-  };
-
-  const fetchData = async path => {
-    let data = [];
-    const response = await fetch(path);
-    if (isJson(path)) {
-      data = await response.json();
-    } else {
-      const res = await response.text();
-      const t = await new window.DOMParser().parseFromString(res, "text/xml");
-      const a = await t;
-
-      data = [...a.querySelectorAll("entry")].map(item => {
-        let tagsArr = [];
-        if (item.querySelector("tags") && item.querySelector("tags").getElementsByTagName("tag")) {
-          Array.prototype.forEach.call(item.querySelector("tags").getElementsByTagName("tag"), function (item, index) {
-            tagsArr.push(item.textContent);
-          });
-        }
-        let content = item.querySelector("content") && item.querySelector("content").textContent;
-        let imgReg = /<img.*?(?:>|\/>)/gi; //匹配图片中的img标签
-        let srcReg = /src=[\'\"]?([^\'\"]*)[\'\"]?/i; // 匹配图片中的src
-        let arr = content.match(imgReg); //筛选出所有的img
-
-        let srcArr = [];
-        if (arr) {
-          for (let i = 0; i < arr.length; i++) {
-            let src = arr[i].match(srcReg);
-            // 获取图片地址
-            if (!src[1].indexOf("http")) srcArr.push(src[1]);
-          }
-        }
-
-        return {
-          title: item.querySelector("title").textContent,
-          content: content,
-          url: item.querySelector("url").textContent,
-          tags: tagsArr,
-          oneImage: srcArr && srcArr[0],
-        };
-      });
-    }
-    if (response.ok) {
-      const $loadDataItem = document.getElementById("loading-database");
-      $loadDataItem.nextElementSibling.style.display = "block";
-      $loadDataItem.remove();
-    }
-    return data;
-  };
-
-  const search = () => {
-    if (!GLOBAL_CONFIG.localSearch.preload) {
-      dataObj = fetchData(GLOBAL_CONFIG.localSearch.path);
-    }
-    const $input = document.querySelector("#local-search-input input");
-    const $resultContent = document.getElementById("local-search-results");
-    const $loadingStatus = document.getElementById("loading-status");
-
-    $input.addEventListener("input", function () {
-      const keywords = this.value.trim().toLowerCase().split(/[\s]+/);
-      if (keywords[0] !== "")
-        $loadingStatus.innerHTML = '<i class="anzhiyufont anzhiyu-icon-spinner anzhiyu-pulse-icon"></i>';
-
-      $resultContent.innerHTML = "";
-      let str = '<div class="search-result-list">';
-      if (keywords.length <= 0) return;
-      let count = 0;
-      // perform local searching
-      dataObj.then(data => {
-        data.forEach(data => {
-          let isMatch = true;
-          let dataTitle = data.title ? data.title.trim().toLowerCase() : "";
-          let dataTags = data.tags;
-          let oneImage = data.oneImage ?? "";
-          const dataContent = data.content
-            ? data.content
-                .trim()
-                .replace(/<[^>]+>/g, "")
-                .toLowerCase()
-            : "";
-          const dataUrl = data.url.startsWith("/") ? data.url : GLOBAL_CONFIG.root + data.url;
-          let indexTitle = -1;
-          let indexContent = -1;
-          let firstOccur = -1;
-          // only match articles with not empty titles and contents
-          if (dataTitle !== "" || dataContent !== "") {
-            keywords.forEach((keyword, i) => {
-              indexTitle = dataTitle.indexOf(keyword);
-              indexContent = dataContent.indexOf(keyword);
-              if (indexTitle < 0 && indexContent < 0) {
-                isMatch = false;
-              } else {
-                if (indexContent < 0) {
-                  indexContent = 0;
-                }
-                if (i === 0) {
-                  firstOccur = indexContent;
-                }
-              }
-            });
-          } else {
-            isMatch = false;
-          }
-
-          // show search results
-          if (isMatch) {
-            if (firstOccur >= 0) {
-              // cut out 130 characters
-              // let start = firstOccur - 30 < 0 ? 0 : firstOccur - 30
-              // let end = firstOccur + 50 > dataContent.length ? dataContent.length : firstOccur + 50
-              let start = firstOccur - 30;
-              let end = firstOccur + 100;
-              let pre = "";
-              let post = "";
-
-              if (start < 0) {
-                start = 0;
-              }
-
-              if (start === 0) {
-                end = 100;
-              } else {
-                pre = "...";
-              }
-
-              if (end > dataContent.length) {
-                end = dataContent.length;
-              } else {
-                post = "...";
-              }
-
-              let matchContent = dataContent.substring(start, end);
-
-              // highlight all keywords
-              keywords.forEach(keyword => {
-                const regS = new RegExp(keyword, "gi");
-                matchContent = matchContent.replace(regS, '<span class="search-keyword">' + keyword + "</span>");
-                dataTitle = dataTitle.replace(regS, '<span class="search-keyword">' + keyword + "</span>");
-              });
-
-              str += '<div class="local-search__hit-item">';
-              if (oneImage) {
-                str += `<div class="search-left"><img src=${oneImage} alt=${dataTitle} data-fancybox='gallery'>`;
-              } else {
-                str += '<div class="search-left" style="width:0">';
-              }
-
-              str += "</div>";
-
-              if (oneImage) {
-                str +=
-                  '<div class="search-right"><a href="' +
-                  dataUrl +
-                  '" class="search-result-title">' +
-                  dataTitle +
-                  "</a>";
-              } else {
-                str +=
-                  '<div class="search-right" style="width: 100%"><a href="' +
-                  dataUrl +
-                  '" class="search-result-title">' +
-                  dataTitle +
-                  "</a>";
-              }
-
-              count += 1;
-
-              if (dataContent !== "") {
-                str +=
-                  '<p class="search-result" onclick="pjax.loadUrl(`' +
-                  dataUrl +
-                  '`)">' +
-                  pre +
-                  matchContent +
-                  post +
-                  "</p>";
-              }
-              if (dataTags.length) {
-                str += '<div class="search-result-tags">';
-
-                for (let i = 0; i < dataTags.length; i++) {
-                  const element = dataTags[i].trim();
-
-                  str +=
-                    '<a class="tag-list" href="/tags/' +
-                    element +
-                    '/" data-pjax-state="" one-link-mark="yes">#' +
-                    element +
-                    "</a>";
-                }
-
-                str += "</div>";
-              }
-            }
-            str += "</div></div>";
-          }
-        });
-        if (count === 0) {
-          str +=
-            '<div id="local-search__hits-empty">' +
-            GLOBAL_CONFIG.localSearch.languages.hits_empty.replace(/\$\{query}/, this.value.trim()) +
-            "</div>";
-        }
-        str += "</div>";
-        $resultContent.innerHTML = str;
-        if (keywords[0] !== "") $loadingStatus.innerHTML = "";
-        window.pjax && window.pjax.refresh($resultContent);
-      });
-    });
-  };
-
-  searchClickFn();
-  searchClickFnOnce();
-
-  // pjax
-  window.addEventListener("pjax:complete", () => {
-    !anzhiyu.isHidden($searchMask) && closeSearch();
-    searchClickFn();
+  document.addEventListener("click", event => {
+    const button = event.target.closest?.("#search-button > .search, #menu-search");
+    if (!button) return;
+    event.preventDefault();
+    open(button);
   });
+  dialog.querySelector(".search-close-button")?.addEventListener("click", () => close());
+  mask.addEventListener("click", () => close());
+  document.addEventListener("keydown", event => { if (event.key === "Escape") close(); });
+  document.addEventListener("pjax:complete", () => close(false));
+  input.addEventListener("input", render);
 });
