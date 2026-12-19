@@ -4,7 +4,7 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| [`/`](https://inoristory.github.io/) | 楪之语的博客首页。16 篇从 Halo 迁移的文章保留现有 `/posts/<slug>/` 链接。 |
+| [`/`](https://inoristory.github.io/) | 楪之语的博客首页，沿用 Misaka Home 的 AnZhiYu 轮播、文章卡片和侧栏布局。16 篇从 Halo 迁移的文章保留现有 `/posts/<slug>/` 链接。 |
 | [`/misaka/`](https://inoristory.github.io/misaka/) | [Misaka Home](https://misaka.sakurakoi.top/) 静态复刻入口，原归档、追番和友链等子页面路径保持不变。 |
 | `/inori/` | 兼容旧入口，跳转到个人博客首页。 |
 
